@@ -203,7 +203,7 @@ export async function registerParentAction(formData: FormData) {
 
     // Check if user already exists
     const existingResult = await db.query(
-      `SELECT u."id", u."passwordHash", u."role", p."id" as "parentId",
+      `SELECT u."id", u."passwordHash", u."role", u."isActive", p."id" as "parentId",
               (SELECT COUNT(*) FROM "_ParentStudents" WHERE "A" = p."id") as "studentCount"
        FROM "User" u
        LEFT JOIN "Parent" p ON p."userId" = u."id"
@@ -217,6 +217,11 @@ export async function registerParentAction(formData: FormData) {
 
       if (existing.role !== "PARENT" || !existing.parentId) {
         redirect("/login/parent/register?error=phone-exists");
+      }
+
+      // Deactivated accounts must not be logged in through registration.
+      if (!existing.isActive) {
+        redirect("/login/parent/register?error=user-not-found");
       }
 
       const isExistingParentPasswordValid = await bcrypt.compare(
