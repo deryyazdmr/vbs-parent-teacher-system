@@ -27,6 +27,13 @@ async function getOrCreateDefaultSchool() {
   return insertResult.rows[0];
 }
 
+type ClassroomLookupRow = {
+  id: string;
+  code: string;
+  schoolId: string;
+  teacherId: string | null;
+};
+
 function normalizePhone(phone: string) {
   return phone.replace(/\D/g, "");
 }
@@ -190,8 +197,8 @@ export async function registerParentAction(formData: FormData) {
 
   try {
     const classCodeCandidates = getJoinCodeLookupCandidates(classCode);
-    const classroomResult = await db.query(
-      `SELECT "id", "schoolId", "teacherId" FROM "Classroom" WHERE "code" = ANY($1::text[])`,
+    const classroomResult = await db.query<ClassroomLookupRow>(
+      `SELECT "id", "code", "schoolId", "teacherId" FROM "Classroom" WHERE "code" = ANY($1::text[])`,
       [classCodeCandidates]
     );
 
@@ -199,7 +206,18 @@ export async function registerParentAction(formData: FormData) {
       redirect("/login/parent/register?error=class-not-found");
     }
 
-    const classroom = classroomResult.rows[0];
+    // The candidate list widens one typed code into several prefix and legacy
+    // spellings, so more than one classroom can match it. An exact match always
+    // wins; without one, an ambiguous match is refused rather than enrolling
+    // the student into whichever row the database happened to return first.
+    const exactMatch =
+      classroomResult.rows.find((row) => row.code === classCode) ?? null;
+
+    if (!exactMatch && classroomResult.rows.length > 1) {
+      redirect("/login/parent/register?error=class-not-found");
+    }
+
+    const classroom = exactMatch ?? classroomResult.rows[0];
 
     // Check if user already exists
     const existingResult = await db.query(
