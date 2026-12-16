@@ -172,4 +172,3 @@ Projeye katkida bulunanlar arasinda su GitHub kullanicilari yer alir:
 - deryyazdmr
 - elifhirli
 - senasanlann
-- klimasitesi
