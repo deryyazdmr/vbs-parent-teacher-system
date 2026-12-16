@@ -1,7 +1,7 @@
 import { requireAuth } from "@/lib/auth";
+import { buildAttachmentHeaders } from "@/lib/attachment-download";
 import { getAttachmentForDownload } from "@/lib/services/homeworks/service";
 import fs from "fs/promises";
-import path from "path";
 
 export async function GET(
   request: Request,
@@ -9,19 +9,26 @@ export async function GET(
 ) {
   const user = await requireAuth(); // teacher or parent
   const { attachmentId } = await params;
-  const info = await getAttachmentForDownload({ userId: user.id, attachmentId });
+
+  let info: Awaited<ReturnType<typeof getAttachmentForDownload>>;
+  try {
+    info = await getAttachmentForDownload({ userId: user.id, attachmentId });
+  } catch {
+    // Missing attachment or no permission: do not leak which of the two it is.
+    return new Response("Not Found", {
+      status: 404,
+      headers: { "X-Content-Type-Options": "nosniff" },
+    });
+  }
 
   const fileBuffer = await fs.readFile(info.filePath);
-  const filename = path.basename(info.originalName);
   const url = new URL(request.url);
-  const disposition = url.searchParams.get("inline") === "1" ? "inline" : "attachment";
 
   return new Response(fileBuffer, {
-    headers: {
-      "Content-Type": info.mimeType,
-      "Content-Disposition": `${disposition}; filename="${encodeURIComponent(filename)}"`,
-      "Cache-Control": "private, max-age=0, no-store",
-    },
+    headers: buildAttachmentHeaders({
+      mimeType: info.mimeType,
+      originalName: info.originalName,
+      inline: url.searchParams.get("inline") === "1",
+    }),
   });
 }
-
