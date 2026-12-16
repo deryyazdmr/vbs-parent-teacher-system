@@ -1,0 +1,349 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model School {
+  id         String      @id @default(uuid())
+  name       String
+  createdAt  DateTime    @default(now())
+  classrooms Classroom[]
+  students   Student[]
+  users      User[]
+}
+
+model User {
+  id               String    @id @default(uuid())
+  name             String
+  email            String    @unique
+  passwordHash     String
+  phone            String?   @unique
+  role             Role
+  isActive         Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  schoolId         String
+  receivedMessages Message[] @relation("ReceivedMessages")
+  sentMessages     Message[] @relation("SentMessages")
+  parent           Parent?
+  sessions         Session[]
+  teacher          Teacher?
+  school           School    @relation(fields: [schoolId], references: [id])
+  notifications    Notification[]
+  pushSubscriptions PushSubscription[]
+  messageAttachments MessageAttachment[]
+
+  // Homework audit / ownership relations
+  evaluatedSubmissions        HomeworkSubmission[]  @relation("UserEvaluatedSubmissions")
+  uploadedHomeworkAttachments HomeworkAttachment[]  @relation("UserUploadedHomeworkAttachments")
+  homeworkActivityLogs        HomeworkActivityLog[] @relation("UserHomeworkActivityLogs")
+}
+
+model Teacher {
+  id            String         @id @default(uuid())
+  userId        String         @unique
+  email         String?
+  name          String?
+  passwordHash  String?
+  messageMode   String         @default("window")
+  messageStart  String         @default("08:00")
+  messageEnd    String         @default("21:00")
+  attendances   Attendance[]
+  classrooms    Classroom[]
+  students      Student[]
+  subjects      Subject[]
+  user          User           @relation(fields: [userId], references: [id])
+  parents       Parent[]       @relation("TeacherParents")
+  homeworks     Homework[]
+  announcements Announcement[]
+}
+
+model Parent {
+  id       String    @id @default(uuid())
+  userId   String    @unique
+  user     User      @relation(fields: [userId], references: [id])
+  students Student[] @relation("ParentStudents")
+  teachers Teacher[] @relation("TeacherParents")
+}
+
+model Student {
+  id                   String                @id @default(uuid())
+  name                 String
+  schoolId             String
+  classroomId          String?
+  teacherId            String?
+  attendances          Attendance[]
+  submissions          HomeworkSubmission[]
+  subjectAverages      StudentSubjectAverage[]
+  homeworkActivityLogs HomeworkActivityLog[]
+  notifications        Notification[]
+  classroom            Classroom?            @relation(fields: [classroomId], references: [id])
+  school               School                @relation(fields: [schoolId], references: [id])
+  teacher              Teacher?              @relation(fields: [teacherId], references: [id])
+  parents              Parent[]              @relation("ParentStudents")
+}
+
+model Classroom {
+  id          String       @id @default(uuid())
+  name        String
+  code        String?      @unique
+  schoolId    String
+  teacherId   String?
+  attendances Attendance[]
+  school      School       @relation(fields: [schoolId], references: [id])
+  teacher     Teacher?     @relation(fields: [teacherId], references: [id])
+  students    Student[]
+  subjects    Subject[]
+  homeworks   Homework[]
+  announcements Announcement[]
+  menuEntries MenuEntry[]
+}
+
+model MenuEntry {
+  id          String    @id @default(uuid())
+  classroomId String
+  menuDate    DateTime
+  menuTitle   String    @default("Günün Menüsü")
+  label       String
+  value       String    @default("")
+  position    Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+
+  @@index([classroomId, menuDate, position])
+}
+
+model Announcement {
+  id          String    @id @default(uuid())
+  title       String
+  content     String
+  classroomId String
+  teacherId   String
+  isPublished Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  classroom   Classroom @relation(fields: [classroomId], references: [id])
+  teacher     Teacher   @relation(fields: [teacherId], references: [id])
+
+  @@index([classroomId, createdAt])
+}
+
+model Subject {
+  id          String     @id @default(uuid())
+  name        String
+  teacherId   String
+  classroomId String
+  homeworks   Homework[]
+  studentAverages StudentSubjectAverage[]
+  classroom   Classroom  @relation(fields: [classroomId], references: [id])
+  teacher     Teacher    @relation(fields: [teacherId], references: [id])
+}
+
+model Homework {
+  id            String                @id @default(uuid())
+  title         String
+  description   String
+  dueDate       DateTime
+  classroomId   String
+  subjectId     String
+  teacherId     String
+  publishStatus HomeworkPublishStatus @default(DRAFT)
+  publishedAt   DateTime?
+  createdAt     DateTime              @default(now())
+  classroom     Classroom             @relation(fields: [classroomId], references: [id])
+  subject       Subject               @relation(fields: [subjectId], references: [id])
+  teacher       Teacher               @relation(fields: [teacherId], references: [id])
+  submissions   HomeworkSubmission[]
+  attachments   HomeworkAttachment[]
+  activityLogs  HomeworkActivityLog[]
+
+  @@index([classroomId, createdAt])
+}
+
+model HomeworkSubmission {
+  id                String         @id @default(uuid())
+  homeworkId        String
+  studentId         String
+  status            HomeworkStatus @default(PENDING)
+  grade             String?
+  feedback          String?
+  submittedAt       DateTime?
+  evaluatedByUserId String?
+  evaluatedAt       DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  homework          Homework       @relation(fields: [homeworkId], references: [id])
+  student           Student        @relation(fields: [studentId], references: [id])
+  evaluatedBy       User?          @relation("UserEvaluatedSubmissions", fields: [evaluatedByUserId], references: [id])
+
+  @@unique([homeworkId, studentId])
+}
+
+model StudentSubjectAverage {
+  id          String   @id @default(uuid())
+  studentId   String
+  subjectId   String
+  average     Decimal  @db.Decimal(5, 2)
+  gradedCount Int
+  updatedAt   DateTime @updatedAt
+  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, subjectId])
+  @@index([studentId])
+}
+
+model HomeworkAttachment {
+  id               String          @id @default(uuid())
+  homeworkId       String
+  originalName     String
+  fileName         String
+  mimeType         String
+  fileSize         Int
+  storageProvider  StorageProvider @default(LOCAL)
+  filePath         String
+  uploadedByUserId String
+  createdAt        DateTime        @default(now())
+
+  homework   Homework @relation(fields: [homeworkId], references: [id])
+  uploadedBy User     @relation("UserUploadedHomeworkAttachments", fields: [uploadedByUserId], references: [id])
+
+  @@index([homeworkId])
+}
+
+model HomeworkActivityLog {
+  id                String                 @id @default(uuid())
+  homeworkId        String
+  studentId         String?
+  actionType        HomeworkActivityAction
+  oldValue          Json?
+  newValue          Json?
+  performedByUserId String
+  createdAt         DateTime               @default(now())
+
+  homework    Homework @relation(fields: [homeworkId], references: [id])
+  student     Student? @relation(fields: [studentId], references: [id])
+  performedBy User     @relation("UserHomeworkActivityLogs", fields: [performedByUserId], references: [id])
+
+  @@index([homeworkId, createdAt])
+}
+
+model Attendance {
+  id          String           @id @default(uuid())
+  date        DateTime         @default(now())
+  status      AttendanceStatus
+  studentId   String
+  classroomId String
+  teacherId   String
+  createdAt   DateTime         @default(now())
+  classroom   Classroom        @relation(fields: [classroomId], references: [id])
+  student     Student          @relation(fields: [studentId], references: [id])
+  teacher     Teacher          @relation(fields: [teacherId], references: [id])
+}
+
+model Message {
+  id         String   @id @default(uuid())
+  content    String
+  createdAt  DateTime @default(now())
+  isRead     Boolean  @default(false)
+  senderId   String
+  receiverId String
+  attachments MessageAttachment[]
+  receiver   User     @relation("ReceivedMessages", fields: [receiverId], references: [id])
+  sender     User     @relation("SentMessages", fields: [senderId], references: [id])
+}
+
+model MessageAttachment {
+  id               String   @id @default(uuid())
+  messageId        String
+  originalName     String
+  fileName         String
+  mimeType         String
+  fileSize         Int
+  filePath         String
+  uploadedByUserId String
+  createdAt        DateTime @default(now())
+  message          Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  uploadedBy       User     @relation(fields: [uploadedByUserId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+}
+
+model Notification {
+  id              String   @id @default(uuid())
+  recipientUserId String
+  studentId       String?
+  type            String
+  title           String
+  body            String
+  href            String?
+  isRead          Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  recipient       User     @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+  student         Student? @relation(fields: [studentId], references: [id])
+
+  @@index([recipientUserId, createdAt])
+  @@index([recipientUserId, studentId, createdAt])
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+  PARENT
+}
+
+enum HomeworkStatus {
+  PENDING
+  COMPLETED
+  NOT_COMPLETED
+}
+
+enum HomeworkPublishStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum StorageProvider {
+  LOCAL
+  S3
+  DRIVE
+}
+
+enum HomeworkActivityAction {
+  CREATED
+  UPDATED
+  PUBLISHED
+  ATTACHMENT_ADDED
+  ATTACHMENT_REMOVED
+  STATUS_CHANGED
+  GRADED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String
+  endpoint  String
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

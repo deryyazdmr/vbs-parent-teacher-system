@@ -1,0 +1,84 @@
+.container {
+  min-height: 100vh;
+  background: #e9edf7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.content {
+  text-align: center;
+}
+
+.title {
+  font-size: 34px;
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+
+.subtitle {
+  font-size: 18px;
+  color: #5b6b8a;
+  margin-bottom: 40px;
+}
+
+.cardGrid {
+  display: flex;
+  gap: 30px;
+  justify-content: center;
+}
+
+.card {
+  width: 320px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: white;
+  text-decoration: none;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.12);
+  transition: transform 0.2s ease;
+}
+
+.card:hover {
+  transform: translateY(-5px);
+}
+
+/* ÜST RENKLİ KISIM */
+.cardTop {
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+}
+
+/* MAVİ KART */
+.teacherGradient {
+  background: linear-gradient(135deg,#3b82f6,#4f46e5);
+}
+
+/* YEŞİL KART */
+.parentGreen {
+  background: #06c15a;
+}
+
+/* ALT BEYAZ KISIM */
+.cardBottom {
+  padding: 25px;
+  background: white;
+}
+
+.cardBottom h2 {
+  font-size: 22px;
+  margin-bottom: 8px;
+}
+
+.cardBottom p {
+  font-size: 15px;
+  color: #6b7280;
+}
+
+.backText {
+  display: block;
+  margin-top: 30px;
+  color: #344563;
+}
