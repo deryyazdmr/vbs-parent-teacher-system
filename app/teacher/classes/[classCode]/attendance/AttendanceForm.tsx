@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, X, Calendar, ChevronLeft, ChevronDown, ChevronLeft as MonthLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { saveAttendanceAction } from "./actions";
+import { getAttendanceForDateAction, saveAttendanceAction } from "./actions";
 import { getTodayDateString } from "@/lib/dateOnly";
 import { toast } from "@/lib/toast";
 
@@ -178,6 +178,44 @@ export default function AttendanceForm({
     initialAttendance
   );
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Each date load gets an id; only the latest load may update state, so a
+  // slow response for an older date never overwrites the selected date.
+  const latestLoadId = useRef(0);
+
+  const withDefaults = (records: Record<string, "PRESENT" | "ABSENT" | "LATE">) => {
+    const next: Record<string, "PRESENT" | "ABSENT" | "LATE"> = {};
+    students.forEach((student) => {
+      next[student.id] = records[student.id] || "PRESENT";
+    });
+    return next;
+  };
+
+  const loadAttendance = async (nextDate: string) => {
+    const loadId = ++latestLoadId.current;
+    setIsLoading(true);
+    setLoadError(null);
+
+    try {
+      const records = await getAttendanceForDateAction(classCode, nextDate);
+      if (loadId !== latestLoadId.current) return;
+      setAttendance(withDefaults(records));
+    } catch {
+      if (loadId !== latestLoadId.current) return;
+      setLoadError("Bu tarihin yoklaması yüklenemedi. Lütfen tekrar deneyin.");
+    } finally {
+      if (loadId === latestLoadId.current) {
+        setIsLoading(false);
+      }
+    }
+  };
+
+  const handleDateChange = (nextDate: string) => {
+    if (nextDate === date) return;
+    setDate(nextDate);
+    void loadAttendance(nextDate);
+  };
 
   const handleStatusChange = (studentId: string, status: "PRESENT" | "ABSENT") => {
      setAttendance(prev => ({
@@ -189,7 +227,10 @@ export default function AttendanceForm({
   const presentCount = Object.values(attendance).filter((s) => s === "PRESENT").length;
   const absentCount = Object.values(attendance).filter((s) => s === "ABSENT").length;
 
+  const canSave = !isSaving && !isLoading && !loadError;
+
   const handleSave = async () => {
+    if (!canSave) return;
     setIsSaving(true);
     try {
       const data = students.map((s) => ({
@@ -219,9 +260,27 @@ export default function AttendanceForm({
         </div>
 
         <div className="module-date-bar">
-          <AttendanceDatePicker value={date} onChange={setDate} />
+          <AttendanceDatePicker value={date} onChange={handleDateChange} />
         </div>
       </header>
+
+      {isLoading && (
+        <p className="p-4" role="status">
+          Yoklama yükleniyor...
+        </p>
+      )}
+      {loadError && (
+        <div className="p-4" role="alert">
+          <p>{loadError}</p>
+          <button
+            type="button"
+            className="primary-button teacher-button"
+            onClick={() => void loadAttendance(date)}
+          >
+            Tekrar dene
+          </button>
+        </div>
+      )}
 
       <section className="stats-container">
         <div className="stats-box">
@@ -266,10 +325,10 @@ export default function AttendanceForm({
       <div className="p-4">
         <button
           onClick={handleSave}
-          disabled={isSaving}
+          disabled={!canSave}
           className="primary-button teacher-button"
         >
-          {isSaving ? "Kaydediliyor..." : "Yoklamayı Kaydet"}
+          {isSaving ? "Kaydediliyor..." : isLoading ? "Yükleniyor..." : "Yoklamayı Kaydet"}
         </button>
       </div>
     </div>

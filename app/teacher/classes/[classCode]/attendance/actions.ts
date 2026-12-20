@@ -9,7 +9,41 @@ import {
   parseAttendanceDate,
   parseAttendanceRecords,
   type AttendanceRecordInput,
+  type AttendanceStatus,
 } from "@/lib/attendance-validation";
+
+export async function getAttendanceForDateAction(classCode: string, date: string) {
+  const user = await requireAuth("TEACHER");
+  const attendanceDate = parseAttendanceDate(date);
+
+  const classroomResult = await db.query<{ id: string }>(
+    `SELECT c."id"
+     FROM "Classroom" c
+     JOIN "Teacher" t ON t."id" = c."teacherId"
+     WHERE c."code" = $1 AND t."userId" = $2
+     LIMIT 1`,
+    [classCode, user.id]
+  );
+  const classroom = classroomResult.rows[0] || null;
+
+  if (!classroom) {
+    throw new Error("Sınıf bulunamadı");
+  }
+
+  const attendanceResult = await db.query<{ studentId: string; status: AttendanceStatus }>(
+    `SELECT "studentId", "status"
+     FROM "Attendance"
+     WHERE "classroomId" = $1 AND "date" = $2`,
+    [classroom.id, attendanceDate]
+  );
+
+  const attendance: Record<string, AttendanceStatus> = {};
+  attendanceResult.rows.forEach((record) => {
+    attendance[record.studentId] = record.status;
+  });
+
+  return attendance;
+}
 
 export async function saveAttendanceAction(
   classCode: string,
