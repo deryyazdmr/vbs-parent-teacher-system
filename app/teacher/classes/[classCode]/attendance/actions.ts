@@ -5,18 +5,20 @@ import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import crypto from "crypto";
 import {
-  dateStringToPrismaDate,
-  normalizeDateString,
-} from "@/lib/dateOnly";
-
-type AttendanceStatus = "PRESENT" | "ABSENT" | "LATE";
+  assertStudentsInClassroom,
+  parseAttendanceDate,
+  parseAttendanceRecords,
+  type AttendanceRecordInput,
+} from "@/lib/attendance-validation";
 
 export async function saveAttendanceAction(
   classCode: string,
   date: string,
-  attendanceData: { studentId: string; status: AttendanceStatus }[]
+  attendanceInput: AttendanceRecordInput[]
 ) {
   const user = await requireAuth("TEACHER");
+  const attendanceDate = parseAttendanceDate(date);
+  const attendanceData = parseAttendanceRecords(attendanceInput);
 
   const teacherResult = await db.query<{ id: string }>(
     `SELECT "id" FROM "Teacher" WHERE "userId" = $1`,
@@ -37,16 +39,15 @@ export async function saveAttendanceAction(
   if (!classroom) {
     throw new Error("Sınıf bulunamadı");
   }
-  if (attendanceData.length === 0) {
-    throw new Error("Kaydedilecek yoklama kaydı yok.");
-  }
-
-  const normalizedDate = normalizeDateString(date);
-  const attendanceDate = dateStringToPrismaDate(normalizedDate);
 
   const client = await db.pool.connect();
   try {
     await client.query("BEGIN");
+    await assertStudentsInClassroom(
+      client,
+      classroom.id,
+      attendanceData.map((item) => item.studentId)
+    );
     await client.query(
       `DELETE FROM "Attendance" WHERE "classroomId" = $1 AND "date" = $2`,
       [classroom.id, attendanceDate]
