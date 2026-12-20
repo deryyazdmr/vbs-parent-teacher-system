@@ -44,12 +44,6 @@ export async function saveAttendanceAction(
   const normalizedDate = normalizeDateString(date);
   const attendanceDate = dateStringToPrismaDate(normalizedDate);
 
-  console.log("[ATTENDANCE SAVE DATE DEBUG]", {
-    rawInput: date,
-    normalizedDate,
-    prismaDate: attendanceDate.toISOString(),
-  });
-
   const client = await db.pool.connect();
   try {
     await client.query("BEGIN");
@@ -73,23 +67,6 @@ export async function saveAttendanceAction(
   } finally {
     client.release();
   }
-
-  const savedRows = await db.query<{ studentId: string; date: string }>(
-    `SELECT "studentId", "date"::text AS "date"
-     FROM "Attendance"
-     WHERE "classroomId" = $1
-       AND "date" = $2
-       AND "studentId" = ANY($3::text[])
-     ORDER BY "studentId"`,
-    [classroom.id, attendanceDate, attendanceData.map((item) => item.studentId)]
-  );
-
-  console.log("[ATTENDANCE SAVE DB DATE DEBUG]", {
-    rawInput: date,
-    normalizedDate,
-    prismaDate: attendanceDate.toISOString(),
-    savedRows: savedRows.rows,
-  });
 
   revalidatePath(`/teacher/classes/${classCode}/attendance`);
   return { success: true };
