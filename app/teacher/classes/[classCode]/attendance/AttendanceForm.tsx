@@ -264,24 +264,6 @@ export default function AttendanceForm({
         </div>
       </header>
 
-      {isLoading && (
-        <p className="p-4" role="status">
-          Yoklama yükleniyor...
-        </p>
-      )}
-      {loadError && (
-        <div className="p-4" role="alert">
-          <p>{loadError}</p>
-          <button
-            type="button"
-            className="primary-button teacher-button"
-            onClick={() => void loadAttendance(date)}
-          >
-            Tekrar dene
-          </button>
-        </div>
-      )}
-
       <section className="stats-container">
         <div className="stats-box">
           <strong>{students.length}</strong>
@@ -296,6 +278,24 @@ export default function AttendanceForm({
           <span>Yok</span>
         </div>
       </section>
+
+      {isLoading && (
+        <p role="status" style={{ margin: "0 16px 12px", fontSize: "14px", color: "var(--text-muted)" }}>
+          Yoklama yükleniyor...
+        </p>
+      )}
+      {loadError && (
+        <div role="alert" style={{ margin: "0 16px 12px", display: "grid", gap: "8px" }}>
+          <p style={{ margin: 0, color: "#b91c1c", fontSize: "14px" }}>{loadError}</p>
+          <button
+            type="button"
+            className="primary-button teacher-button"
+            onClick={() => void loadAttendance(date)}
+          >
+            Tekrar dene
+          </button>
+        </div>
+      )}
 
       <section className="student-list">
         {students.map((student, index) => (
