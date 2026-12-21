@@ -17,33 +17,36 @@ Okul Iletisim, ogretmen ve veliler icin hazirlanmis Next.js tabanli bir sinif il
 - Node.js 20 veya uzeri
 - npm
 - PostgreSQL
-- Windows PowerShell veya uyumlu terminal
 
 ## Kurulum
 
 Paketleri kurun:
 
-```powershell
-npm install
+```bash
+npm ci
 ```
 
-Proje kok dizininde `.env` dosyasi olusturun:
+PostgreSQL uzerinde bos bir veritabani olusturun:
 
-```env
-DATABASE_URL="postgresql://postgres:SIFRENIZ@localhost:5432/okulprojesi?schema=public&sslmode=disable"
-JWT_SECRET="uzun_rastgele_bir_metin"
-NODE_ENV="development"
+```sql
+CREATE DATABASE vbs_dev;
+```
+
+Proje kok dizinindeki `.env.example` dosyasini `.env` olarak kopyalayip kendi degerlerinizle doldurun:
+
+```bash
+cp .env.example .env
 ```
 
 Veritabani tablolarini kurun:
 
-```powershell
+```bash
 npm run db:setup
 ```
 
 Gelistirme sunucusunu baslatin:
 
-```powershell
+```bash
 npm run dev
 ```
 
@@ -91,21 +94,19 @@ Veritabani kurulum akisi `scripts/apply-schema.cjs` icindedir. Temel tablolar `s
 
 Projeyi GitHub'dan ceken biri su sirayla ilerlemelidir:
 
-```powershell
-npm install
+```bash
+npm ci
 ```
 
 Kendi bilgisayarindaki PostgreSQL bilgileriyle `.env` dosyasi olusturmalidir:
 
 ```env
 DATABASE_URL="postgresql://postgres:SIFRENIZ@localhost:5432/okulprojesi?schema=public&sslmode=disable"
-JWT_SECRET="uzun_rastgele_bir_metin"
-NODE_ENV="development"
 ```
 
 Sonra veritabani kurulumu ve gelistirme sunucusu calistirilir:
 
-```powershell
+```bash
 npm run db:setup
 npm run dev
 ```

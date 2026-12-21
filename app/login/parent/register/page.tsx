@@ -6,6 +6,7 @@ const errorMessages: Record<string, string> = {
   "weak-password": "Şifre en az 6 karakter olmalı.",
   "class-not-found": "Bu sınıf koduyla kayıtlı bir sınıf bulunamadı.",
   "phone-exists": "Bu telefonla kayıtlı bir veli hesabı zaten var.",
+  "user-not-found": "Bu telefonla kayıtlı hesap aktif değil. Okul yönetimiyle iletişime geçin.",
   "invalid-password": "Bu telefonla kayıtlı veli hesabının şifresi hatalı.",
   "too-many-students": "Bir veli en fazla 4 öğrenciye sahip olabilir.",
 };

@@ -1,27 +1,46 @@
 import webPush from "web-push";
 import { db } from "@/lib/db";
 
-let publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
-let privateKey = process.env.VAPID_PRIVATE_KEY || "";
+const VAPID_CONTACT = "mailto:destek@okulprojesi.com";
 
-if (!publicKey || !privateKey) {
-  // Generate transient keys for zero-config startup
-  const keys = webPush.generateVAPIDKeys();
-  publicKey = keys.publicKey;
-  privateKey = keys.privateKey;
-  console.warn("⚠️ Web Push için VAPID anahtarları .env içinde bulunamadı! Bu oturum için geçici anahtarlar üretildi. Kalıcı olmasını istiyorsanız bunları .env dosyasına ekleyin:", {
-    NEXT_PUBLIC_VAPID_PUBLIC_KEY: publicKey,
-    VAPID_PRIVATE_KEY: privateKey
-  });
+const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
+const privateKey = process.env.VAPID_PRIVATE_KEY || "";
+
+// Keys are never generated here: a transient key pair would invalidate every
+// stored subscription on restart, and printing a private key leaks a secret.
+const missingVapidVariables = [
+  publicKey ? null : "NEXT_PUBLIC_VAPID_PUBLIC_KEY",
+  privateKey ? null : "VAPID_PRIVATE_KEY",
+].filter((name): name is string => name !== null);
+
+export const isPushConfigured = missingVapidVariables.length === 0;
+
+if (isPushConfigured) {
+  webPush.setVapidDetails(VAPID_CONTACT, publicKey, privateKey);
 }
 
-webPush.setVapidDetails(
-  "mailto:destek@okulprojesi.com",
-  publicKey,
-  privateKey
-);
+/** The VAPID public key, or null when web push is disabled. */
+export const vapidPublicKey = isPushConfigured ? publicKey : null;
 
-export { publicKey as vapidPublicKey };
+let hasWarnedAboutMissingKeys = false;
+
+function warnPushDisabledOnce() {
+  if (hasWarnedAboutMissingKeys) return;
+  hasWarnedAboutMissingKeys = true;
+  console.warn(
+    `Web push is disabled: missing environment variable(s): ${missingVapidVariables.join(
+      ", "
+    )}. See .env.example.`
+  );
+}
+
+function getStatusCode(error: unknown): number | undefined {
+  if (typeof error === "object" && error !== null && "statusCode" in error) {
+    const statusCode = (error as { statusCode?: unknown }).statusCode;
+    return typeof statusCode === "number" ? statusCode : undefined;
+  }
+  return undefined;
+}
 
 type PushSubscriptionRow = {
   endpoint: string;
@@ -33,6 +52,11 @@ export async function sendPushNotification(
   userId: string,
   payload: { title: string; body: string; url?: string }
 ) {
+  if (!isPushConfigured) {
+    warnPushDisabledOnce();
+    return;
+  }
+
   try {
     const subscriptions = await db.query<PushSubscriptionRow>(
       `SELECT "endpoint", "p256dh", "auth"
@@ -56,8 +80,9 @@ export async function sendPushNotification(
 
       try {
         await webPush.sendNotification(pushSubscription, payloadString);
-      } catch (error: any) {
-        if (error.statusCode === 404 || error.statusCode === 410) {
+      } catch (error: unknown) {
+        const statusCode = getStatusCode(error);
+        if (statusCode === 404 || statusCode === 410) {
           await db.query(
             `DELETE FROM "PushSubscription" WHERE "endpoint" = $1`,
             [sub.endpoint]

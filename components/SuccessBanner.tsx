@@ -1,43 +1,42 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { CheckCircle, X } from "lucide-react";
+
+const SUCCESS_MESSAGES: Record<string, string> = {
+  "student-deleted": "Öğrenci başarıyla silindi.",
+  "homework-deleted": "Ödev başarıyla silindi.",
+  "student-added": "Öğrenci başarıyla eklendi.",
+};
 
 export default function SuccessBanner() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const [isVisible, setIsVisible] = useState(false);
-  const [message, setMessage] = useState("");
 
   const successCode = searchParams?.get("success");
+  // Visibility is derived from the URL rather than copied into state inside an
+  // effect, which would trigger cascading renders.
+  const message = successCode ? SUCCESS_MESSAGES[successCode] : undefined;
+
+  const dismiss = useCallback(() => {
+    // Clean up URL; that also hides the banner, because it is derived from it.
+    const params = new URLSearchParams(searchParams?.toString());
+    params.delete("success");
+    router.replace(`${pathname}${params.toString() ? `?${params.toString()}` : ""}`);
+  }, [pathname, router, searchParams]);
 
   useEffect(() => {
-    const validCodes = ["student-deleted", "homework-deleted", "student-added"];
-    if (successCode && validCodes.includes(successCode)) {
-      let msg = "";
-      if (successCode === "student-deleted") msg = "Öğrenci başarıyla silindi.";
-      else if (successCode === "homework-deleted") msg = "Ödev başarıyla silindi.";
-      else if (successCode === "student-added") msg = "Öğrenci başarıyla eklendi.";
-      
-      setMessage(msg);
-      setIsVisible(true);
-      
-      // Auto-hide after 5 seconds
-      const timer = setTimeout(() => {
-        setIsVisible(false);
-        // Clean up URL
-        const params = new URLSearchParams(searchParams?.toString());
-        params.delete("success");
-        router.replace(`${pathname}${params.toString() ? `?${params.toString()}` : ""}`);
-      }, 5000);
+    if (!message) return;
 
-      return () => clearTimeout(timer);
-    }
-  }, [successCode, pathname, router, searchParams]);
+    // Auto-hide after 5 seconds
+    const timer = setTimeout(dismiss, 5000);
 
-  if (!isVisible) return null;
+    return () => clearTimeout(timer);
+  }, [message, dismiss]);
+
+  if (!message) return null;
 
   return (
     <div 
@@ -63,7 +62,7 @@ export default function SuccessBanner() {
       <CheckCircle size={22} />
       <span style={{ flex: 1 }}>{message}</span>
       <button 
-        onClick={() => setIsVisible(false)}
+        onClick={dismiss}
         style={{ 
           background: 'transparent', 
           border: 'none', 
