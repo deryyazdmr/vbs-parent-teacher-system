@@ -6,10 +6,15 @@ import {
   dateStringToPrismaDate,
   normalizeDateString,
 } from "@/lib/dateOnly";
+import {
+  assertStudentsInClassroom,
+  parseAttendanceDate,
+  parseAttendanceRecords,
+  type AttendanceRecordInput,
+  type AttendanceStatus,
+} from "@/lib/attendance-validation";
 import crypto from "crypto";
 import { revalidatePath } from "next/cache";
-
-type AttendanceStatus = "PRESENT" | "ABSENT" | "LATE";
 
 export async function getClassroomAttendanceData(classroomId: string, dateStr: string) {
   const user = await requireAuth("TEACHER");
@@ -74,9 +79,12 @@ export async function getClassroomAttendanceData(classroomId: string, dateStr: s
 export async function saveAttendanceAction(
   classroomId: string,
   dateStr: string,
-  records: { studentId: string; status: AttendanceStatus }[]
+  recordsInput: AttendanceRecordInput[]
 ) {
   const user = await requireAuth("TEACHER");
+  const date = parseAttendanceDate(dateStr);
+  const records = parseAttendanceRecords(recordsInput);
+
   const teacherResult = await db.query(
     `SELECT "id" FROM "Teacher" WHERE "userId" = $1`,
     [user.id]
@@ -84,7 +92,6 @@ export async function saveAttendanceAction(
   const teacher = teacherResult.rows[0] || null;
 
   if (!teacher) throw new Error("Öğretmen profili bulunamadı.");
-  if (records.length === 0) throw new Error("Kaydedilecek yoklama kaydı yok.");
 
   const classroomResult = await db.query(
     `SELECT "id" FROM "Classroom" WHERE "id" = $1 AND "teacherId" = $2`,
@@ -95,18 +102,14 @@ export async function saveAttendanceAction(
     throw new Error("Sınıf bulunamadı veya bu sınıfa yetkiniz yok.");
   }
 
-  const normalizedDate = normalizeDateString(dateStr);
-  const date = dateStringToPrismaDate(normalizedDate);
-
-  console.log("[ATTENDANCE SAVE DATE DEBUG]", {
-    rawInput: dateStr,
-    normalizedDate,
-    prismaDate: date.toISOString(),
-  });
-
   const client = await db.pool.connect();
   try {
     await client.query("BEGIN");
+    await assertStudentsInClassroom(
+      client,
+      classroomId,
+      records.map((record) => record.studentId)
+    );
 
     for (const record of records) {
       const updateResult = await client.query(
@@ -132,23 +135,6 @@ export async function saveAttendanceAction(
   } finally {
     client.release();
   }
-
-  const savedRowsResult = await db.query<{ studentId: string; date: string }>(
-    `SELECT "studentId", "date"::text AS "date"
-     FROM "Attendance"
-     WHERE "classroomId" = $1
-       AND "date" = $2
-       AND "studentId" = ANY($3::text[])
-     ORDER BY "studentId"`,
-    [classroomId, date, records.map((record) => record.studentId)]
-  );
-
-  console.log("[ATTENDANCE SAVE DB DATE DEBUG]", {
-    rawInput: dateStr,
-    normalizedDate,
-    prismaDate: date.toISOString(),
-    savedRows: savedRowsResult.rows,
-  });
 
   revalidatePath(`/teacher/attendance/${classroomId}`);
   return { success: true };
