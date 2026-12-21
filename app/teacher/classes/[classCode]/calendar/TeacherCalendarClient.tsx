@@ -2,60 +2,22 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import {
-  Calendar,
-  ChevronLeft,
-  ClipboardCheck,
-  Home,
-  MessageCircle,
-  Plus,
-  Settings,
-} from "lucide-react";
+import { Calendar, ChevronLeft, Plus } from "lucide-react";
 
 type CalendarEvent = {
   id: string;
-  type: "Sınav" | "Etkinlik" | "Toplantı";
   title: string;
   date: string;
-  time: string;
-  location: string;
   description: string;
+  subjectName: string;
 };
 
 type TeacherCalendarClientProps = {
   classCode: string;
   className: string;
+  events: CalendarEvent[];
+  initialMonth: string;
 };
-
-const initialEvents: CalendarEvent[] = [
-  {
-    id: "math-exam",
-    type: "Sınav",
-    title: "Matematik Sınavı",
-    date: "2026-03-05",
-    time: "09:30",
-    location: "Sınıf",
-    description: "Matematik sınavı",
-  },
-  {
-    id: "parent-meeting",
-    type: "Etkinlik",
-    title: "Veli Toplantısı",
-    date: "2026-03-08",
-    time: "14:00",
-    location: "Toplantı Salonu",
-    description: "Aylık veli toplantısı",
-  },
-  {
-    id: "library",
-    type: "Sınav",
-    title: "Kitap Okuma Kontrolü",
-    date: "2026-03-10",
-    time: "10:30",
-    location: "Sınıf",
-    description: "Okuma etkinliği değerlendirmesi",
-  },
-];
 
 function formatDay(dateValue: string) {
   return new Date(`${dateValue}T00:00:00`).toLocaleDateString("tr-TR", {
@@ -119,11 +81,11 @@ function getCalendarDays(monthValue: string) {
 export default function TeacherCalendarClient({
   classCode,
   className,
+  events,
+  initialMonth,
 }: TeacherCalendarClientProps) {
-  const [open, setOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [events, setEvents] = useState(initialEvents);
-  const [selectedMonth, setSelectedMonth] = useState("2026-03");
+  const [selectedMonth, setSelectedMonth] = useState(initialMonth);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const classPath = `/teacher/classes/${encodeURIComponent(classCode)}`;
 
@@ -164,29 +126,6 @@ export default function TeacherCalendarClient({
     setCalendarOpen(true);
   };
 
-  const handleSubmit = (formData: FormData) => {
-    const title = String(formData.get("title") || "").trim();
-    const date = String(formData.get("date") || "").trim();
-
-    if (!title || !date) return;
-
-    setEvents((current) => [
-      ...current,
-      {
-        id: crypto.randomUUID(),
-        type: String(formData.get("type") || "Sınav") as CalendarEvent["type"],
-        title,
-        date,
-        time: String(formData.get("time") || "").trim(),
-        location: String(formData.get("location") || "").trim(),
-        description: String(formData.get("description") || "").trim(),
-      },
-    ]);
-    setSelectedMonth(date.slice(0, 7));
-    setSelectedDate(date);
-    setOpen(false);
-  };
-
   return (
     <main className="calendar-page">
       <header className="calendar-header">
@@ -198,14 +137,13 @@ export default function TeacherCalendarClient({
             <h1>Takvim</h1>
             <p>{className}</p>
           </div>
-          <button
-            type="button"
+          <Link
+            href={`${classPath}/homeworks/new`}
             className="calendar-add-button"
-            aria-label="Yeni etkinlik ekle"
-            onClick={() => setOpen(true)}
+            aria-label="Yeni ödev oluştur"
           >
             <Plus size={26} />
-          </button>
+          </Link>
         </div>
       </header>
 
@@ -286,8 +224,7 @@ export default function TeacherCalendarClient({
         </div>
 
       <section className="calendar-legend">
-        <span className="exam">Sınavlar</span>
-        <span className="event">Etkinlikler</span>
+        <span className="exam">Yayınlanmış ödevler</span>
       </section>
       <section className="calendar-event-list">
         {visibleEvents.length === 0 ? (
@@ -295,17 +232,14 @@ export default function TeacherCalendarClient({
         ) : (
           visibleEvents.map((event) => (
             <article key={event.id} className="calendar-event-card">
-              <div className={`calendar-date-chip ${event.type === "Etkinlik" ? "event" : "exam"}`}>
+              <div className="calendar-date-chip exam">
                 <strong>{formatDay(event.date)}</strong>
                 <span>{formatMonth(event.date)}</span>
               </div>
               <div>
                 <h2>{event.title}</h2>
-                <p>{event.description || `${formatEventDate(event.date)} etkinliği`}</p>
-                <small>
-                  {formatEventDate(event.date)}
-                  {event.time ? ` - ${event.time}` : ""}
-                </small>
+                <p>{event.description || "Açıklama eklenmedi."}</p>
+                <small>{event.subjectName} - {formatEventDate(event.date)}</small>
               </div>
             </article>
           ))
@@ -340,78 +274,16 @@ export default function TeacherCalendarClient({
               <div className="calendar-detail-list">
                 {selectedDateEvents.map((event) => (
                   <article key={event.id}>
-                    <span className={event.type === "Etkinlik" ? "event" : "exam"}>
-                      {event.type}
-                    </span>
+                    <span className="exam">Ödev</span>
                     <h3>{event.title}</h3>
-                    <p>{event.description || event.location || "Açıklama eklenmedi."}</p>
-                    <small>
-                      {event.time || "Saat belirtilmedi"}
-                      {event.location ? ` - ${event.location}` : ""}
-                    </small>
+                    <p>{event.description || "Açıklama eklenmedi."}</p>
+                    <small>{event.subjectName}</small>
                   </article>
                 ))}
               </div>
             ) : (
               <p className="calendar-detail-empty">Bu tarihte kayıtlı etkinlik yok.</p>
             )}
-          </section>
-        </div>
-      )}
-
-      {open && (
-        <div className="calendar-modal-backdrop">
-          <section
-            className="calendar-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="calendar-modal-title"
-          >
-            <h2 id="calendar-modal-title">Yeni Etkinlik Ekle</h2>
-            <form action={handleSubmit} className="calendar-modal-form">
-              <label>
-                <span>Etkinlik Türü</span>
-                <select name="type" defaultValue="Sınav">
-                  <option>Sınav</option>
-                  <option>Etkinlik</option>
-                  <option>Toplantı</option>
-                </select>
-              </label>
-
-              <label>
-                <span>Başlık</span>
-                <input name="title" placeholder="Etkinlik başlığı" />
-              </label>
-
-              <label>
-                <span>Tarih</span>
-                <input name="date" type="date" />
-              </label>
-
-              <label>
-                <span>Saat</span>
-                <input name="time" type="time" />
-              </label>
-
-              <label>
-                <span>Konum</span>
-                <input name="location" placeholder="Etkinlik yeri" />
-              </label>
-
-              <label>
-                <span>Açıklama</span>
-                <textarea name="description" rows={4} placeholder="Etkinlik açıklaması" />
-              </label>
-
-              <div className="calendar-modal-actions">
-                <button type="button" className="cancel" onClick={() => setOpen(false)}>
-                  İptal
-                </button>
-                <button type="submit" className="save">
-                  Kaydet
-                </button>
-              </div>
-            </form>
           </section>
         </div>
       )}

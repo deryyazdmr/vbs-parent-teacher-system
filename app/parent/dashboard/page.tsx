@@ -76,6 +76,7 @@ async function getDashboardStudent(student: ParentStudentSummary): Promise<Dashb
            LEFT JOIN "HomeworkSubmission" hs
              ON hs."homeworkId" = h."id" AND hs."studentId" = $2
            WHERE h."classroomId" = $1
+             AND h."publishStatus" = 'PUBLISHED'
            ORDER BY h."dueDate" ASC`,
           [student.classroomId, student.id]
         )

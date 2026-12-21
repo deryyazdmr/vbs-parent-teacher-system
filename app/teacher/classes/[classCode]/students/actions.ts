@@ -63,8 +63,22 @@ export async function deleteStudentAction(formData: FormData) {
     [decodeURIComponent(classCode), user.id]
   );
 
-  if (classroomResult.rows.length === 0) {
+  const classroom = classroomResult.rows[0];
+
+  if (!classroom) {
     redirect(`/teacher/classes/${encodeURIComponent(classCode)}/students?error=unauthorized`);
+  }
+
+  const studentResult = await db.query<{ id: string }>(
+    `SELECT "id"
+     FROM "Student"
+     WHERE "id" = $1 AND "classroomId" = $2
+     LIMIT 1`,
+    [studentId, classroom.id]
+  );
+
+  if (studentResult.rows.length === 0) {
+    redirect(`/teacher/classes/${encodeURIComponent(classCode)}/students?error=student-not-in-class`);
   }
 
   const client = await db.pool.connect();
@@ -77,7 +91,7 @@ export async function deleteStudentAction(formData: FormData) {
     await client.query(`DELETE FROM "Notification" WHERE "studentId" = $1`, [studentId]);
     await client.query(
       `DELETE FROM "Student" WHERE "id" = $1 AND "classroomId" = $2`,
-      [studentId, classroomResult.rows[0].id]
+      [studentId, classroom.id]
     );
     await client.query("COMMIT");
   } catch (error) {

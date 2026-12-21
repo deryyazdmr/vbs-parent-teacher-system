@@ -7,6 +7,22 @@ import { toDisplayName } from "@/lib/format";
 
 const SESSION_COOKIE_NAME = "vbs_session";
 
+type SessionCookieStore = Awaited<ReturnType<typeof cookies>>;
+
+/**
+ * Cookies can only be mutated in a Server Action or Route Handler; calling
+ * delete() while a Server Component renders throws. The session row is always
+ * removed from the database first, so a failed cookie delete is harmless: the
+ * next lookup finds no session and still returns null.
+ */
+function clearSessionCookie(cookieStore: SessionCookieStore) {
+  try {
+    cookieStore.delete(SESSION_COOKIE_NAME);
+  } catch {
+    // Read-only cookie store (Server Component render) - nothing to clean up.
+  }
+}
+
 export async function createSession(userId: string) {
   const token = crypto.randomUUID() + crypto.randomBytes(24).toString("hex");
   const sessionId = crypto.randomUUID();
@@ -49,7 +65,14 @@ export async function getCurrentUser() {
 
   if (new Date(row.expiresAt) < new Date()) {
     await db.query(`DELETE FROM "Session" WHERE "token" = $1`, [token]);
-    cookieStore.delete(SESSION_COOKIE_NAME);
+    clearSessionCookie(cookieStore);
+    return null;
+  }
+
+  // Deactivated accounts must not keep a usable session.
+  if (!row.isActive) {
+    await db.query(`DELETE FROM "Session" WHERE "token" = $1`, [token]);
+    clearSessionCookie(cookieStore);
     return null;
   }
 
@@ -85,6 +108,6 @@ export async function logout() {
 
   if (token) {
     await db.query(`DELETE FROM "Session" WHERE "token" = $1`, [token]);
-    cookieStore.delete(SESSION_COOKIE_NAME);
+    clearSessionCookie(cookieStore);
   }
 }
