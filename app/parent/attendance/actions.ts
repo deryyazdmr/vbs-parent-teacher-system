@@ -72,19 +72,11 @@ export async function getParentAttendanceData(studentId?: string) {
           totalPresent,
           totalRecords: attendanceResult.rows.length,
         },
-        history: attendanceResult.rows.map((a) => {
-          console.log("[PARENT ATTENDANCE DATE DEBUG]", {
-            attendanceId: a.id,
-            rawDbValue: a.date,
-            uiFormattedValue: a.date,
-          });
-          
-          return {
-            id: a.id,
-            date: a.date,
-            status: a.status,
-          };
-        })
+        history: attendanceResult.rows.map((a) => ({
+          id: a.id,
+          date: a.date,
+          status: a.status,
+        })),
       }
     };
   } catch (error) {
