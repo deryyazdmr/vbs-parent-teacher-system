@@ -5,18 +5,54 @@ import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import crypto from "crypto";
 import {
-  dateStringToPrismaDate,
-  normalizeDateString,
-} from "@/lib/dateOnly";
+  assertStudentsInClassroom,
+  parseAttendanceDate,
+  parseAttendanceRecords,
+  type AttendanceRecordInput,
+  type AttendanceStatus,
+} from "@/lib/attendance-validation";
 
-type AttendanceStatus = "PRESENT" | "ABSENT" | "LATE";
+export async function getAttendanceForDateAction(classCode: string, date: string) {
+  const user = await requireAuth("TEACHER");
+  const attendanceDate = parseAttendanceDate(date);
+
+  const classroomResult = await db.query<{ id: string }>(
+    `SELECT c."id"
+     FROM "Classroom" c
+     JOIN "Teacher" t ON t."id" = c."teacherId"
+     WHERE c."code" = $1 AND t."userId" = $2
+     LIMIT 1`,
+    [classCode, user.id]
+  );
+  const classroom = classroomResult.rows[0] || null;
+
+  if (!classroom) {
+    throw new Error("Sınıf bulunamadı");
+  }
+
+  const attendanceResult = await db.query<{ studentId: string; status: AttendanceStatus }>(
+    `SELECT "studentId", "status"
+     FROM "Attendance"
+     WHERE "classroomId" = $1 AND "date" = $2`,
+    [classroom.id, attendanceDate]
+  );
+
+  const attendance: Record<string, AttendanceStatus> = {};
+  attendanceResult.rows.forEach((record) => {
+    attendance[record.studentId] = record.status;
+  });
+
+  return attendance;
+}
 
 export async function saveAttendanceAction(
   classCode: string,
   date: string,
-  attendanceData: { studentId: string; status: AttendanceStatus }[]
+  attendanceInput: AttendanceRecordInput[]
 ) {
   const user = await requireAuth("TEACHER");
+  const attendanceDate = parseAttendanceDate(date);
+  const attendanceData = parseAttendanceRecords(attendanceInput);
 
   const teacherResult = await db.query<{ id: string }>(
     `SELECT "id" FROM "Teacher" WHERE "userId" = $1`,
@@ -37,22 +73,15 @@ export async function saveAttendanceAction(
   if (!classroom) {
     throw new Error("Sınıf bulunamadı");
   }
-  if (attendanceData.length === 0) {
-    throw new Error("Kaydedilecek yoklama kaydı yok.");
-  }
-
-  const normalizedDate = normalizeDateString(date);
-  const attendanceDate = dateStringToPrismaDate(normalizedDate);
-
-  console.log("[ATTENDANCE SAVE DATE DEBUG]", {
-    rawInput: date,
-    normalizedDate,
-    prismaDate: attendanceDate.toISOString(),
-  });
 
   const client = await db.pool.connect();
   try {
     await client.query("BEGIN");
+    await assertStudentsInClassroom(
+      client,
+      classroom.id,
+      attendanceData.map((item) => item.studentId)
+    );
     await client.query(
       `DELETE FROM "Attendance" WHERE "classroomId" = $1 AND "date" = $2`,
       [classroom.id, attendanceDate]
@@ -73,23 +102,6 @@ export async function saveAttendanceAction(
   } finally {
     client.release();
   }
-
-  const savedRows = await db.query<{ studentId: string; date: string }>(
-    `SELECT "studentId", "date"::text AS "date"
-     FROM "Attendance"
-     WHERE "classroomId" = $1
-       AND "date" = $2
-       AND "studentId" = ANY($3::text[])
-     ORDER BY "studentId"`,
-    [classroom.id, attendanceDate, attendanceData.map((item) => item.studentId)]
-  );
-
-  console.log("[ATTENDANCE SAVE DB DATE DEBUG]", {
-    rawInput: date,
-    normalizedDate,
-    prismaDate: attendanceDate.toISOString(),
-    savedRows: savedRows.rows,
-  });
 
   revalidatePath(`/teacher/classes/${classCode}/attendance`);
   return { success: true };

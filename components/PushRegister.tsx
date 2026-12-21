@@ -14,16 +14,59 @@ function urlBase64ToUint8Array(base64String: string) {
   return outputArray;
 }
 
-export default function PushRegister() {
-  const [showBanner, setShowBanner] = useState(false);
-  const [isSupported, setIsSupported] = useState(false);
+function isPushSupported() {
+  return (
+    typeof window !== "undefined" &&
+    "serviceWorker" in navigator &&
+    "PushManager" in window
+  );
+}
 
-  useEffect(() => {
-    if (typeof window === "undefined" || !("serviceWorker" in navigator) || !("PushManager" in window)) {
-      return;
+async function syncSubscription() {
+  try {
+    const registration = await navigator.serviceWorker.register("/sw.js");
+    let subscription = await registration.pushManager.getSubscription();
+
+    if (!subscription) {
+      const keyRes = await fetch("/api/push/key");
+      // Web push is not configured on the server: do not try to subscribe.
+      if (!keyRes.ok) return;
+      const { publicKey } = await keyRes.json();
+      if (!publicKey) return;
+
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
     }
 
-    setIsSupported(true);
+    const rawSub = subscription.toJSON();
+    await fetch("/api/push/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        endpoint: subscription.endpoint,
+        keys: {
+          p256dh: rawSub.keys?.p256dh,
+          auth: rawSub.keys?.auth,
+        },
+      }),
+    });
+  } catch (err) {
+    console.error("Failed to sync push subscription:", err);
+  }
+}
+
+export default function PushRegister() {
+  const [showBanner, setShowBanner] = useState(false);
+  // Resolved once on mount instead of through setState in an effect; the first
+  // render returns null either way, because showBanner starts false.
+  const [isSupported] = useState(isPushSupported);
+
+  useEffect(() => {
+    if (!isSupported) {
+      return;
+    }
 
     if (Notification.permission === "granted") {
       syncSubscription();
@@ -34,40 +77,7 @@ export default function PushRegister() {
         return () => clearTimeout(timeout);
       }
     }
-  }, []);
-
-  const syncSubscription = async () => {
-    try {
-      const registration = await navigator.serviceWorker.register("/sw.js");
-      let subscription = await registration.pushManager.getSubscription();
-
-      if (!subscription) {
-        const keyRes = await fetch("/api/push/key");
-        if (!keyRes.ok) return;
-        const { publicKey } = await keyRes.json();
-
-        subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(publicKey),
-        });
-      }
-
-      const rawSub = subscription.toJSON();
-      await fetch("/api/push/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          endpoint: subscription.endpoint,
-          keys: {
-            p256dh: rawSub.keys?.p256dh,
-            auth: rawSub.keys?.auth,
-          },
-        }),
-      });
-    } catch (err) {
-      console.error("Failed to sync push subscription:", err);
-    }
-  };
+  }, [isSupported]);
 
   const handleEnable = async () => {
     setShowBanner(false);
