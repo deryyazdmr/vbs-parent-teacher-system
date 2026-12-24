@@ -3,73 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="VBS veli ve öğretmen iletişim sistemi statik sunum demosu"
-    />
-    <meta name="theme-color" content="#173f5f" />
+    <meta name="description" content="VBS veli ve öğretmen iletişim sistemi sunum demosu" />
+    <meta name="theme-color" content="#2563eb" />
     <title>VBS • Okul İletişim Demo</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="app.js" defer></script>
   </head>
   <body>
-    <div class="demo-ribbon">
-      <span>STATİK SUNUM DEMOSU</span>
-      <p>Gerçek kişi verisi ve sunucu bağlantısı içermez.</p>
-    </div>
-
-    <div class="app-shell">
-      <aside class="sidebar" aria-label="Ana menü">
-        <a class="brand" href="#dashboard" aria-label="VBS ana sayfa">
-          <span class="brand-mark">V</span>
-          <span>
-            <strong>VBS</strong>
-            <small>Okul İletişim</small>
-          </span>
-        </a>
-
-        <div class="profile-card">
-          <span class="avatar" id="profileAvatar">ED</span>
-          <div>
-            <strong id="profileName">Elif Demo Öğretmen</strong>
-            <small id="profileMeta">5-A Demo Sınıfı</small>
-          </div>
-        </div>
-
-        <nav id="mainNav"></nav>
-
-        <div class="sidebar-note">
-          <span class="note-icon">ℹ</span>
-          <p>Bu sürüm yalnızca proje sunumu için örnek veri kullanır.</p>
-        </div>
-      </aside>
-
-      <div class="content-shell">
-        <header class="topbar">
-          <button class="mobile-menu" id="mobileMenu" type="button" aria-label="Menüyü aç">
-            ☰
-          </button>
-          <div class="topbar-title">
-            <span class="eyebrow">2026–2027 Eğitim Yılı</span>
-            <strong id="pageTitle">Genel Bakış</strong>
-          </div>
-
-          <div class="topbar-actions">
-            <div class="role-switch" aria-label="Demo rolü seç">
-              <button type="button" data-role="teacher" class="active">Öğretmen</button>
-              <button type="button" data-role="parent">Veli</button>
-            </div>
-            <button class="icon-button" id="resetDemo" type="button" title="Demo verisini sıfırla">
-              ↻
-            </button>
-          </div>
-        </header>
-
-        <main id="app" tabindex="-1"></main>
-      </div>
-    </div>
-
-    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+    <main id="app" tabindex="-1"></main>
+    <div id="modalRoot"></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </body>
 </html>
